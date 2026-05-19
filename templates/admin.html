@@ -1,0 +1,209 @@
+{% extends "base.html" %}
+
+{% block title %}Admin Panel - Smart Voting System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h3>
+                    <i class="fas fa-cog text-primary"></i> Admin Panel
+                </h3>
+                <p class="text-muted">Manage elections and view statistics</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-12">
+        <button class="btn btn-primary btn-custom" data-bs-toggle="modal" data-bs-target="#createElectionModal">
+            <i class="fas fa-plus"></i> Create New Election
+        </button>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <h4 class="mb-3">All Elections</h4>
+        
+        {% if elections %}
+            <div class="table-responsive">
+                <table class="table table-hover">
+                    <thead class="table-dark">
+                        <tr>
+                            <th>ID</th>
+                            <th>Title</th>
+                            <th>Start Time</th>
+                            <th>End Time</th>
+                            <th>Status</th>
+                            <th>Actions</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        {% for election in elections %}
+                        <tr>
+                            <td>{{ election.id }}</td>
+                            <td>{{ election.title }}</td>
+                            <td>{{ election.start_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td>{{ election.end_time.strftime('%Y-%m-%d %H:%M') }}</td>
+                            <td>
+                                {% if election.is_active %}
+                                    <span class="badge bg-success">Active</span>
+                                {% else %}
+                                    <span class="badge bg-secondary">Inactive</span>
+                                {% endif %}
+                            </td>
+                            <td>
+                                <a href="/results/{{ election.id }}" class="btn btn-sm btn-info">
+                                    <i class="fas fa-chart-bar"></i> Results
+                                </a>
+                            </td>
+                        </tr>
+                        {% endfor %}
+                    </tbody>
+                </table>
+            </div>
+        {% else %}
+            <div class="alert alert-info">No elections created yet.</div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Create Election Modal -->
+<div class="modal fade" id="createElectionModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-plus"></i> Create New Election
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <form id="createElectionForm">
+                    <div class="mb-3">
+                        <label class="form-label">Election Title</label>
+                        <input type="text" class="form-control" name="title" required>
+                    </div>
+                    
+                    <div class="mb-3">
+                        <label class="form-label">Description</label>
+                        <textarea class="form-control" name="description" rows="3"></textarea>
+                    </div>
+                    
+                    <div class="row">
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">Start Time</label>
+                            <input type="datetime-local" class="form-control" name="start_time" required>
+                        </div>
+                        <div class="col-md-6 mb-3">
+                            <label class="form-label">End Time</label>
+                            <input type="datetime-local" class="form-control" name="end_time" required>
+                        </div>
+                    </div>
+                    
+                    <hr>
+                    
+                    <h5>Candidates</h5>
+                    <div id="candidatesList">
+                        <div class="candidate-item mb-3 p-3 border rounded">
+                            <div class="row">
+                                <div class="col-md-4 mb-2">
+                                    <input type="text" class="form-control" placeholder="Candidate Name" name="candidate_name[]" required>
+                                </div>
+                                <div class="col-md-4 mb-2">
+                                    <input type="text" class="form-control" placeholder="Party" name="candidate_party[]">
+                                </div>
+                                <div class="col-md-4 mb-2">
+                                    <input type="text" class="form-control" placeholder="Description" name="candidate_description[]">
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    
+                    <button type="button" class="btn btn-sm btn-outline-primary" onclick="addCandidate()">
+                        <i class="fas fa-plus"></i> Add Candidate
+                    </button>
+                    
+                    <hr>
+                    
+                    <button type="submit" class="btn btn-primary w-100">
+                        <i class="fas fa-check"></i> Create Election
+                    </button>
+                </form>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+function addCandidate() {
+    const candidateHTML = `
+        <div class="candidate-item mb-3 p-3 border rounded">
+            <div class="row">
+                <div class="col-md-4 mb-2">
+                    <input type="text" class="form-control" placeholder="Candidate Name" name="candidate_name[]" required>
+                </div>
+                <div class="col-md-4 mb-2">
+                    <input type="text" class="form-control" placeholder="Party" name="candidate_party[]">
+                </div>
+                <div class="col-md-4 mb-2">
+                    <input type="text" class="form-control" placeholder="Description" name="candidate_description[]">
+                </div>
+            </div>
+        </div>
+    `;
+    document.getElementById('candidatesList').insertAdjacentHTML('beforeend', candidateHTML);
+}
+
+document.getElementById('createElectionForm').addEventListener('submit', async (e) => {
+    e.preventDefault();
+    
+    const formData = new FormData(e.target);
+    
+    const candidates = [];
+    const names = formData.getAll('candidate_name[]');
+    const parties = formData.getAll('candidate_party[]');
+    const descriptions = formData.getAll('candidate_description[]');
+    
+    for (let i = 0; i < names.length; i++) {
+        candidates.push({
+            name: names[i],
+            party: parties[i] || '',
+            description: descriptions[i] || ''
+        });
+    }
+    
+    const data = {
+        title: formData.get('title'),
+        description: formData.get('description'),
+        start_time: formData.get('start_time'),
+        end_time: formData.get('end_time'),
+        candidates: candidates
+    };
+    
+    try {
+        const response = await fetch('/api/create_election', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify(data)
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            alert('Election created successfully!');
+            location.reload();
+        } else {
+            alert('Failed to create election');
+        }
+    } catch (error) {
+        alert('Error creating election');
+    }
+});
+</script>
+{% endblock %}

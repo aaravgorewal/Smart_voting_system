@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+
+{% block title %}Results - {{ election.title }}{% endblock %}
+
+{% block extra_css %}
+<style>
+    .result-card {
+        transition: all 0.3s ease;
+    }
+    
+    .result-card:hover {
+        transform: scale(1.02);
+    }
+    
+    .winner-badge {
+        animation: glow 2s ease-in-out infinite;
+    }
+    
+    @keyframes glow {
+        0%, 100% { box-shadow: 0 0 10px #ffd700; }
+        50% { box-shadow: 0 0 20px #ffd700; }
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h3>
+                    <i class="fas fa-chart-bar text-primary"></i> {{ election.title }}
+                </h3>
+                <p class="text-muted">{{ election.description }}</p>
+                <div class="d-flex gap-3">
+                    <span class="badge bg-info">
+                        Start: {{ election.start_time.strftime('%Y-%m-%d %H:%M') }}
+                    </span>
+                    <span class="badge bg-warning">
+                        End: {{ election.end_time.strftime('%Y-%m-%d %H:%M') }}
+                    </span>
+                    <span class="badge bg-success live-badge">
+                        Live Results
+                    </span>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row mb-4">
+    <div class="col-md-8">
+        <div class="card">
+            <div class="card-header bg-primary text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-poll"></i> Vote Distribution
+                </h5>
+            </div>
+            <div class="card-body">
+                <canvas id="resultsChart" height="100"></canvas>
+            </div>
+        </div>
+    </div>
+    
+    <div class="col-md-4">
+        <div class="card">
+            <div class="card-header bg-success text-white">
+                <h5 class="mb-0">
+                    <i class="fas fa-trophy"></i> Statistics
+                </h5>
+            </div>
+            <div class="card-body">
+                <div class="text-center mb-3">
+                    <h2 id="totalVotes" class="display-4 text-primary">0</h2>
+                    <p class="text-muted">Total Votes Cast</p>
+                </div>
+                <div class="text-center">
+                    <i class="fas fa-users fa-3x text-info"></i>
+                    <p class="mt-2 text-muted">Real-time updates enabled</p>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <h4 class="mb-3">
+            <i class="fas fa-list-ol"></i> Detailed Results
+        </h4>
+        <div id="resultsContainer"></div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+const electionId = {{ election.id }};
+let chart = null;
+
+// Initialize Socket.IO
+const socket = io();
+
+socket.on('connect', () => {
+    console.log('Connected to real-time updates');
+});
+
+socket.on('vote_update', (data) => {
+    if (data.election_id === electionId) {
+        console.log('Vote update received:', data);
+        loadResults();
+    }
+});
+
+async function loadResults() {
+    try {
+        const response = await fetch(`/api/results/${electionId}`);
+        const results = await response.json();
+        
+        displayResults(results);
+        updateChart(results);
+        
+    } catch (error) {
+        console.error('Failed to load results:', error);
+    }
+}
+
+function displayResults(results) {
+    const container = document.getElementById('resultsContainer');
+    const totalVotes = results.reduce((sum, r) => sum + r.votes, 0);
+    
+    document.getElementById('totalVotes').textContent = totalVotes;
+    
+    let html = '';
+    results.forEach((result, index) => {
+        const isWinner = index === 0 && result.votes > 0;
+        html += `
+            <div class="card result-card mb-3 ${isWinner ? 'winner-badge' : ''}">
+                <div class="card-body">
+                    <div class="row align-items-center">
+                        <div class="col-md-1 text-center">
+                            ${isWinner ? '<i class="fas fa-crown fa-2x text-warning"></i>' : 
+                                        `<h3 class="text-muted">#${index + 1}</h3>`}
+                        </div>
+                        <div class="col-md-5">
+                            <h5 class="mb-0">${result.name}</h5>
+                            ${result.party ? `<small class="text-muted">${result.party}</small>` : ''}
+                        </div>
+                        <div class="col-md-3">
+                            <div class="progress" style="height: 30px;">
+                                <div class="progress-bar bg-primary" role="progressbar" 
+                                     style="width: ${result.percentage}%"
+                                     aria-valuenow="${result.percentage}" aria-valuemin="0" aria-valuemax="100">
+                                    ${result.percentage}%
+                                </div>
+                            </div>
+                        </div>
+                        <div class="col-md-3 text-center">
+                            <h4 class="text-primary mb-0">
+                                <i class="fas fa-vote-yea"></i> ${result.votes}
+                            </h4>
+                            <small class="text-muted">votes</small>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        `;
+    });
+    
+    container.innerHTML = html;
+}
+
+function updateChart(results) {
+    const ctx = document.getElementById('resultsChart').getContext('2d');
+    
+    if (chart) {
+        chart.destroy();
+    }
+    
+    const colors = [
+        '#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF',
+        '#FF9F40', '#FF6384', '#C9CBCF', '#4BC0C0', '#FF6384'
+    ];
+    
+    chart = new Chart(ctx, {
+        type: 'bar',
+        data: {
+            labels: results.map(r => r.name),
+            datasets: [{
+                label: 'Votes',
+                data: results.map(r => r.votes),
+                backgroundColor: colors,
+                borderColor: colors.map(c => c + 'CC'),
+                borderWidth: 2
+            }]
+        },
+        options: {
+            responsive: true,
+            maintainAspectRatio: true,
+            plugins: {
+                legend: {
+                    display: false
+                },
+                tooltip: {
+                    callbacks: {
+                        label: function(context) {
+                            const percentage = results[context.dataIndex].percentage;
+                            return `Votes: ${context.parsed.y} (${percentage}%)`;
+                        }
+                    }
+                }
+            },
+            scales: {
+                y: {
+                    beginAtZero: true,
+                    ticks: {
+                        precision: 0
+                    }
+                }
+            }
+        }
+    });
+}
+
+// Load results on page load
+loadResults();
+
+// Auto-refresh every 5 seconds (in addition to real-time updates)
+setInterval(loadResults, 5000);
+</script>
+{% endblock %}

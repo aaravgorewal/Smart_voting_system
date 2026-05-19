@@ -1,0 +1,99 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Smart Voting System{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-md-10">
+        <div class="text-center text-white mb-5">
+            <h1 class="display-3 fw-bold mb-4">
+                <i class="fas fa-vote-yea"></i> Smart Voting System
+            </h1>
+            <p class="lead fs-4">Secure, Transparent, and Real-time Democratic Voting</p>
+        </div>
+
+        <div class="row g-4">
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-body text-center p-4">
+                        <div class="mb-3">
+                            <i class="fas fa-shield-alt fa-4x text-primary"></i>
+                        </div>
+                        <h4 class="card-title">Secure Voting</h4>
+                        <p class="card-text">Advanced encryption and blockchain-inspired verification ensure vote integrity</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-body text-center p-4">
+                        <div class="mb-3">
+                            <i class="fas fa-chart-line fa-4x text-success"></i>
+                        </div>
+                        <h4 class="card-title">Real-time Results</h4>
+                        <p class="card-text">Watch election results update live with instant vote counting</p>
+                    </div>
+                </div>
+            </div>
+
+            <div class="col-md-4">
+                <div class="card h-100">
+                    <div class="card-body text-center p-4">
+                        <div class="mb-3">
+                            <i class="fas fa-users fa-4x text-info"></i>
+                        </div>
+                        <h4 class="card-title">Easy to Use</h4>
+                        <p class="card-text">Intuitive interface for voters and administrators alike</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <div class="text-center mt-5">
+            <a href="/register" class="btn btn-primary btn-custom btn-lg me-3 pulse">
+                <i class="fas fa-user-plus"></i> Register to Vote
+            </a>
+            <a href="/login" class="btn btn-outline-light btn-custom btn-lg">
+                <i class="fas fa-sign-in-alt"></i> Login
+            </a>
+        </div>
+
+        <div class="card mt-5 bg-white bg-opacity-90">
+            <div class="card-body p-4">
+                <h3 class="text-center mb-4"><i class="fas fa-info-circle"></i> How It Works</h3>
+                <div class="row">
+                    <div class="col-md-3 text-center">
+                        <div class="mb-3">
+                            <span class="badge bg-primary rounded-circle p-3 fs-4">1</span>
+                        </div>
+                        <h5>Register</h5>
+                        <p>Create your voter account securely</p>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <div class="mb-3">
+                            <span class="badge bg-primary rounded-circle p-3 fs-4">2</span>
+                        </div>
+                        <h5>Verify</h5>
+                        <p>Receive your unique voter ID</p>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <div class="mb-3">
+                            <span class="badge bg-primary rounded-circle p-3 fs-4">3</span>
+                        </div>
+                        <h5>Vote</h5>
+                        <p>Cast your vote in active elections</p>
+                    </div>
+                    <div class="col-md-3 text-center">
+                        <div class="mb-3">
+                            <span class="badge bg-primary rounded-circle p-3 fs-4">4</span>
+                        </div>
+                        <h5>Track</h5>
+                        <p>View live results and verify your vote</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}

@@ -1,0 +1,183 @@
+{% extends "base.html" %}
+
+{% block title %}Dashboard - Smart Voting System{% endblock %}
+
+{% block content %}
+<div class="row">
+    <div class="col-12">
+        <div class="card mb-4">
+            <div class="card-body">
+                <h3>
+                    <i class="fas fa-tachometer-alt text-primary"></i> Voter Dashboard
+                </h3>
+                <p class="text-muted">Welcome, <strong>{{ user.username }}</strong> (Voter ID: {{ user.voter_id }})</p>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div class="row">
+    <div class="col-12">
+        <h4 class="mb-4">
+            <span class="live-badge">Active Elections</span>
+        </h4>
+        
+        {% if elections %}
+            <div class="row g-4">
+                {% for election in elections %}
+                <div class="col-md-6">
+                    <div class="card">
+                        <div class="card-header bg-primary text-white">
+                            <h5 class="mb-0">
+                                <i class="fas fa-vote-yea"></i> {{ election.title }}
+                            </h5>
+                        </div>
+                        <div class="card-body">
+                            <p class="card-text">{{ election.description }}</p>
+                            
+                            <div class="row text-center mb-3">
+                                <div class="col-6">
+                                    <small class="text-muted">Start Time</small>
+                                    <p class="mb-0">{{ election.start_time.strftime('%Y-%m-%d %H:%M') }}</p>
+                                </div>
+                                <div class="col-6">
+                                    <small class="text-muted">End Time</small>
+                                    <p class="mb-0">{{ election.end_time.strftime('%Y-%m-%d %H:%M') }}</p>
+                                </div>
+                            </div>
+                            
+                            <div class="d-grid gap-2">
+                                <button class="btn btn-success btn-custom" onclick="voteInElection({{ election.id }})">
+                                    <i class="fas fa-check-circle"></i> Cast Your Vote
+                                </button>
+                                <a href="/results/{{ election.id }}" class="btn btn-outline-primary btn-custom">
+                                    <i class="fas fa-chart-bar"></i> View Results
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="alert alert-info">
+                <i class="fas fa-info-circle"></i> No active elections at the moment. Check back later!
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<!-- Voting Modal -->
+<div class="modal fade" id="votingModal" tabindex="-1">
+    <div class="modal-dialog modal-lg">
+        <div class="modal-content">
+            <div class="modal-header bg-primary text-white">
+                <h5 class="modal-title" id="electionTitle">
+                    <i class="fas fa-vote-yea"></i> Cast Your Vote
+                </h5>
+                <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal"></button>
+            </div>
+            <div class="modal-body">
+                <div id="candidatesList"></div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- Success Modal -->
+<div class="modal fade" id="successModal" tabindex="-1">
+    <div class="modal-dialog">
+        <div class="modal-content">
+            <div class="modal-header bg-success text-white">
+                <h5 class="modal-title">
+                    <i class="fas fa-check-circle"></i> Vote Submitted!
+                </h5>
+            </div>
+            <div class="modal-body text-center">
+                <i class="fas fa-check-circle fa-5x text-success mb-3"></i>
+                <p class="lead">Your vote has been recorded successfully!</p>
+                <p>Vote Verification Hash:</p>
+                <code id="voteHash" class="fs-6"></code>
+                <p class="text-muted mt-3">
+                    <small>Save this hash for vote verification</small>
+                </p>
+            </div>
+            <div class="modal-footer">
+                <button type="button" class="btn btn-primary" data-bs-dismiss="modal">Close</button>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+let currentElectionId = null;
+
+async function voteInElection(electionId) {
+    currentElectionId = electionId;
+    
+    try {
+        const response = await fetch(`/api/elections/${electionId}`);
+        const election = await response.json();
+        
+        document.getElementById('electionTitle').innerHTML = 
+            `<i class="fas fa-vote-yea"></i> ${election.title}`;
+        
+        let candidatesHTML = '<div class="list-group">';
+        election.candidates.forEach(candidate => {
+            candidatesHTML += `
+                <button type="button" class="list-group-item list-group-item-action p-3 mb-2" 
+                        onclick="submitVote(${candidate.id})"
+                        style="border-radius: 10px; border: 2px solid #dee2e6;">
+                    <div class="d-flex justify-content-between align-items-center">
+                        <div>
+                            <h5 class="mb-1">${candidate.name}</h5>
+                            ${candidate.party ? `<p class="mb-1 text-muted">${candidate.party}</p>` : ''}
+                            ${candidate.description ? `<small>${candidate.description}</small>` : ''}
+                        </div>
+                        <i class="fas fa-hand-pointer fa-2x text-primary"></i>
+                    </div>
+                </button>
+            `;
+        });
+        candidatesHTML += '</div>';
+        
+        document.getElementById('candidatesList').innerHTML = candidatesHTML;
+        new bootstrap.Modal(document.getElementById('votingModal')).show();
+        
+    } catch (error) {
+        alert('Failed to load election details');
+    }
+}
+
+async function submitVote(candidateId) {
+    if (!confirm('Are you sure you want to vote for this candidate? This action cannot be undone.')) {
+        return;
+    }
+    
+    try {
+        const response = await fetch('/api/vote', {
+            method: 'POST',
+            headers: {'Content-Type': 'application/json'},
+            body: JSON.stringify({
+                election_id: currentElectionId,
+                candidate_id: candidateId
+            })
+        });
+        
+        const result = await response.json();
+        
+        if (result.success) {
+            bootstrap.Modal.getInstance(document.getElementById('votingModal')).hide();
+            document.getElementById('voteHash').textContent = result.vote_hash;
+            new bootstrap.Modal(document.getElementById('successModal')).show();
+        } else {
+            alert(result.message);
+        }
+    } catch (error) {
+        alert('Failed to submit vote. Please try again.');
+    }
+}
+</script>
+{% endblock %}
